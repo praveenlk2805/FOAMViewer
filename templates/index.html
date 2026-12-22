@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>FOAMViewer</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<aside id="sidebar">
+  <div class="sb-header">
+    <span class="material-icons logo-icon">air</span>
+    <div><div class="logo-title">FOAMViewer</div></div>
+  </div>
+  <div class="sb-body">
+
+    <!-- Project -->
+    <div class="card">
+      <div class="card-header"><span class="material-icons">folder_open</span> Project</div>
+      <div class="card-body">
+        <div class="input-group">
+          <input id="casePath" class="inp" placeholder="Select case folder..." readonly>
+          <button id="btnBrowse" class="btn-icon" title="Browse folders"><span class="material-icons">search</span></button>
+        </div>
+        <div id="caseInfo" class="info-text"></div>
+        <div class="form-row"><label>Timestep</label><select id="selTs" class="inp" disabled></select></div>
+        <div class="form-row"><label>Field</label><select id="selField" class="inp" disabled></select></div>
+        <button id="btnLoad" class="btn-primary" disabled><span class="material-icons">play_arrow</span> Load</button>
+      </div>
+    </div>
+
+    <!-- Slice Planes -->
+    <div class="card">
+      <div class="card-header"><span class="material-icons">content_cut</span> Slice Planes</div>
+      <div class="card-body">
+        <div class="slice-item">
+          <label class="chk"><input type="checkbox" id="chkXY" checked> XY Horizontal</label>
+          <div class="slider-row"><span>Z =</span><input type="range" id="sldZ" min="-8" max="112" step="0.5" value="1.5"><input type="number" id="vZ" class="slider-val" value="1.5" step="0.5"></div>
+        </div>
+        <div class="slice-item">
+          <label class="chk"><input type="checkbox" id="chkXZ"> XZ Longitudinal</label>
+          <div class="slider-row"><span>Y =</span><input type="range" id="sldY" min="-900" max="700" step="5" value="0"><input type="number" id="vY" class="slider-val" value="0" step="5"></div>
+        </div>
+        <div class="slice-item">
+          <label class="chk"><input type="checkbox" id="chkYZ"> YZ Lateral</label>
+          <div class="slider-row"><span>X =</span><input type="range" id="sldX" min="-500" max="2200" step="5" value="500"><input type="number" id="vX" class="slider-val" value="500" step="5"></div>
+        </div>
+        <button id="btnApplySlices" class="btn-primary" style="margin-top:6px;"><span class="material-icons">refresh</span> Apply Slices</button>
+      </div>
+    </div>
+
+    <!-- Custom Section -->
+    <div class="card">
+      <div class="card-header"><span class="material-icons">flip</span> Custom Section</div>
+      <div class="card-body">
+        <label class="chk"><input type="checkbox" id="chkSection"> Enable Section</label>
+        <div class="slider-row"><span>Azimuth</span><input type="range" id="sldAzimuth" min="0" max="360" step="1" value="0"><input type="number" id="vAzimuth" class="slider-val" value="0" min="0" max="360" step="1" data-suffix="&deg;"></div>
+        <div class="slider-row"><span>Elevation</span><input type="range" id="sldElevation" min="-90" max="90" step="1" value="0"><input type="number" id="vElevation" class="slider-val" value="0" min="-90" max="90" step="1" data-suffix="&deg;"></div>
+        <div class="slider-row"><span>Offset</span><input type="range" id="sldSectionOffset" min="-2000" max="2000" step="5" value="0"><input type="number" id="vSectionOffset" class="slider-val" value="0" step="5"></div>
+        <div class="btn-row">
+          <button id="btnApplySection" class="btn-sm">Apply Section</button>
+          <button id="btnOrientCamera" class="btn-sm">Orient Camera</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- STL Geometry -->
+    <div class="card">
+      <div class="card-header"><span class="material-icons">view_in_ar</span> STL Geometry</div>
+      <div class="card-body">
+        <label class="chk"><input type="checkbox" id="chkSTL"> Show Building</label>
+        <div class="slider-row"><span>Opacity</span><input type="range" id="sldSTLOp" min="0.05" max="1" step="0.05" value="0.7"><input type="number" id="vSTLOp" class="slider-val" value="0.7" min="0.05" max="1" step="0.05"></div>
+        <div class="inline-row">
+          <label class="chk"><input type="checkbox" id="chkWire"> Wireframe</label>
+          <label class="chk"><input type="checkbox" id="chkOutline" checked> Outline</label>
+        </div>
+        <div class="inline-row">
+          <div class="form-row"><label>Color</label><input type="color" id="clrSTL" value="#F5F0E8"></div>
+          <div class="form-row"><label>Outline</label><input type="color" id="clrOutline" value="#333333"></div>
+        </div>
+        <button id="btnApplySTL" class="btn-primary" style="margin-top:6px;"><span class="material-icons">refresh</span> Apply STL</button>
+      </div>
+    </div>
+
+    <!-- Glyphs -->
+    <div class="card">
+      <div class="card-header"><span class="material-icons">navigation</span> Glyphs (Arrows)</div>
+      <div class="card-body">
+        <label class="chk"><input type="checkbox" id="chkGlyph"> Show Glyphs</label>
+        <div class="inline-row">
+          <div class="form-row"><label>Count</label><input type="number" id="inpGCount" class="inp num" value="500" min="1" style="width:70px;"></div>
+          <div class="form-row"><label>Color</label><input type="color" id="clrGlyph" value="#1a1a1a"></div>
+        </div>
+        <div class="slider-row"><span>Scale</span><input type="range" id="sldGScl" min="0.1" max="100" step="0.1" value="1.0"><input type="number" id="vGScl" class="slider-val" value="1.0" min="0.1" step="0.1"></div>
+        <button id="btnApplyGlyphs" class="btn-primary" style="margin-top:6px;"><span class="material-icons">refresh</span> Apply Glyphs</button>
+      </div>
+    </div>
+
+    <!-- Stream Tracer -->
+    <div class="card">
+      <div class="card-header"><span class="material-icons">route</span> Stream Tracer</div>
+      <div class="card-body">
+        <div class="form-row"><label>Seed Mode</label><select id="selSeedMode" class="inp" style="width:90px;"><option value="box" selected>Box</option><option value="line">Line</option></select></div>
+
+        <!-- Bounding Box (used by both modes) -->
+        <div class="slider-row"><span>Center X</span><input type="range" id="sldStreamCX" min="-500" max="2200" step="5" value="500"><input type="number" id="vStreamCX" class="slider-val" value="500" step="5"></div>
+        <div class="slider-row"><span>Center Y</span><input type="range" id="sldStreamCY" min="-900" max="700" step="5" value="0"><input type="number" id="vStreamCY" class="slider-val" value="0" step="5"></div>
+        <div class="slider-row"><span>Center Z</span><input type="range" id="sldStreamCZ" min="-8" max="112" step="0.5" value="30"><input type="number" id="vStreamCZ" class="slider-val" value="30" step="0.5"></div>
+        <div class="triple-row">
+          <label>Size</label>
+          <div class="triple-field"><label>X</label><input type="number" id="vStreamSX" class="inp num" value="200" min="1" step="10"></div>
+          <div class="triple-field"><label>Y</label><input type="number" id="vStreamSY" class="inp num" value="200" min="1" step="10"></div>
+          <div class="triple-field"><label>Z</label><input type="number" id="vStreamSZ" class="inp num" value="100" min="1" step="5"></div>
+        </div>
+
+        <!-- Line Seed options (visible only in Line mode) -->
+        <div id="lineSeedOpts" style="display:none;">
+          <hr style="border:none;border-top:1px solid #ddd;margin:8px 0;">
+          <div style="font-size:11px;font-weight:600;margin-bottom:4px;">Line Seed (click 2 points in viewport)</div>
+          <button id="btnDrawLine" class="btn-sm" style="width:100%;margin-bottom:6px;"><span class="material-icons" style="font-size:14px;">edit</span> Draw Line</button>
+          <div class="triple-row">
+            <label>Pt A</label>
+            <div class="triple-field"><label>x</label><input type="number" id="vLineAX" class="inp num" value="0" step="1"></div>
+            <div class="triple-field"><label>y</label><input type="number" id="vLineAY" class="inp num" value="0" step="1"></div>
+            <div class="triple-field"><label>z</label><input type="number" id="vLineAZ" class="inp num" value="1.5" step="0.5"></div>
+          </div>
+          <div class="triple-row">
+            <label>Pt B</label>
+            <div class="triple-field"><label>x</label><input type="number" id="vLineBX" class="inp num" value="100" step="1"></div>
+            <div class="triple-field"><label>y</label><input type="number" id="vLineBY" class="inp num" value="0" step="1"></div>
+            <div class="triple-field"><label>z</label><input type="number" id="vLineBZ" class="inp num" value="1.5" step="0.5"></div>
+          </div>
+          <div class="inline-row">
+            <div class="form-row"><label style="min-width:auto;">Seeds</label><input type="number" id="vLineSeeds" class="inp num" value="20" min="2" max="200" step="1" style="width:55px;"></div>
+            <label class="chk"><input type="checkbox" id="chkHideLine"> Hide Line</label>
+          </div>
+        </div>
+
+        <div class="slider-row"><span>Resolution</span><input type="range" id="sldStreamRes" min="2" max="25" step="1" value="8"><input type="number" id="vStreamRes" class="slider-val" value="8" min="2" max="25" step="1"></div>
+        <div class="inline-row">
+          <div class="form-row"><label style="min-width:auto;">Integrator</label><select id="selIntegrator" class="inp" style="width:72px;"><option value="2">RK2</option><option value="45" selected>RK45</option></select></div>
+          <div class="form-row"><label style="min-width:auto;">Steps</label><input type="number" id="vMaxSteps" class="inp num" value="2000" min="100" max="10000" step="100" style="width:64px;"></div>
+        </div>
+        <div class="inline-row">
+          <label class="chk"><input type="checkbox" id="chkStream"> Streamlines</label>
+          <label class="chk"><input type="checkbox" id="chkStreamBox"> Bounding Box</label>
+        </div>
+        <label class="chk"><input type="checkbox" id="chkStreamAnim"> Animate Streamlines</label>
+        <div id="streamAnimControls" style="display:none;margin-left:18px;margin-top:2px;">
+          <div class="slider-row"><span>Speed</span><input type="range" id="sldStreamAnimSpeed" min="0.5" max="20" step="0.5" value="3" style="flex:1;"><input type="number" id="vStreamAnimSpeed" class="slider-val" value="3" min="0.5" max="20" step="0.5"></div>
+        </div>
+        <button id="btnApplyStream" class="btn-primary" style="margin-top:6px;"><span class="material-icons">refresh</span> Apply Streamlines</button>
+      </div>
+    </div>
+
+    <!-- Advanced Analysis Toggle -->
+    <button id="btnAdvancedToggle" class="btn-advanced-toggle">
+      <span class="material-icons" id="advancedArrow">expand_more</span> Advanced Analysis
+    </button>
+
+    <div id="advancedSection" style="display:none;">
+
+    <!-- Threshold / Clip Filter -->
+    <div class="card">
+      <div class="card-header"><span class="material-icons">filter_alt</span> Threshold Filter</div>
+      <div class="card-body">
+        <label class="chk"><input type="checkbox" id="chkThreshold"> Enable Threshold</label>
+        <div class="compact-grid-row">
+          <label>Mode</label>
+          <select id="selThresholdMode" class="inp">
+            <option value="above">Above</option>
+            <option value="below">Below</option>
+            <option value="between">Between</option>
+          </select>
+        </div>
+        <div class="inline-pair-row">
+          <label>Min</label>
+          <input type="number" id="inpThreshMin" class="inp num" value="0" step="0.1">
+          <label>Max</label>
+          <input type="number" id="inpThreshMax" class="inp num" value="5" step="0.1">
+        </div>
+        <div class="slider-row"><span>Opacity</span><input type="range" id="sldThreshOp" min="0" max="1" step="0.05" value="0.15"><input type="number" id="vThreshOp" class="slider-val" value="0.15" min="0" max="1" step="0.05"></div>
+        <button id="btnApplyThreshold" class="btn-primary" style="margin-top:4px;"><span class="material-icons">refresh</span> Apply Threshold</button>
+      </div>
+    </div>
+
+    <!-- Probe / Point Query -->
+    <div class="card">
+      <div class="card-header"><span class="material-icons">pin_drop</span> Probe / Query</div>
+      <div class="card-body">
+        <button id="btnProbe" class="btn-primary"><span class="material-icons">gps_fixed</span> Probe Point</button>
+        <div id="probeResult" class="probe-result" style="display:none;">
+          <div class="probe-row"><span>Position</span><b id="probePos">--</b></div>
+          <div class="probe-row"><span>Speed |U|</span><b id="probeSpeed">--</b></div>
+          <div class="probe-row"><span>Velocity</span><b id="probeVel">--</b></div>
+        </div>
+        <label class="chk" style="margin-top:6px;"><input type="checkbox" id="chkProbePin"> Pin markers on scene</label>
+        <button id="btnProbeClear" class="btn-sm" style="width:100%;margin-top:4px;">Clear All Pins</button>
+      </div>
+    </div>
+
+    <!-- Pedestrian Wind Comfort -->
+    <div class="card">
+      <div class="card-header"><span class="material-icons">directions_walk</span> Wind Comfort (Lawson)</div>
+      <div class="card-body">
+        <label class="chk"><input type="checkbox" id="chkComfort"> Enable Comfort Map</label>
+        <div class="info-text" style="margin-top:4px;">Applies Lawson LDDC thresholds to current slice data (single wind direction).</div>
+      </div>
+    </div>
+
+    <!-- Area Comfort Statistics -->
+    <div class="card">
+      <div class="card-header"><span class="material-icons">analytics</span> Area Statistics</div>
+      <div class="card-body">
+        <div class="inline-pair-row">
+          <label>Target</label>
+          <select id="selAreaTarget" class="inp" style="flex:2;">
+            <option value="2.5">Sitting long (&lt;2.5)</option>
+            <option value="4.0" selected>Sitting short (&lt;4.0)</option>
+            <option value="6.0">Standing (&lt;6.0)</option>
+            <option value="8.0">Walking leisure (&lt;8.0)</option>
+            <option value="10.0">Walking fast (&lt;10.0)</option>
+            <option value="15.0">Uncomfortable (&lt;15.0)</option>
+          </select>
+          <label>Pass</label>
+          <input type="number" id="inpAreaPassPct" class="inp num" value="90" min="0" max="100" step="5" style="width:50px;flex:none;">
+          <span style="font-size:11px;color:var(--text3);">%</span>
+        </div>
+        <div class="btn-row">
+          <button id="btnAreaDraw" class="btn-primary" style="flex:1;"><span class="material-icons">pentagon</span> Draw Zone</button>
+          <button id="btnAreaUpdate" class="btn-primary" style="display:none;flex:1;"><span class="material-icons">refresh</span> Update</button>
+        </div>
+        <div id="areaDrawHint" class="info-text" style="display:none;margin-top:4px;"></div>
+        <div id="areaDrawActions" style="display:none;margin-top:4px;">
+          <div class="btn-row">
+            <button id="btnAreaUndo" class="btn-sm">Undo</button>
+            <button id="btnAreaClose" class="btn-sm">Close &amp; Compute</button>
+            <button id="btnAreaCancel" class="btn-sm">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Line Plot Extraction -->
+    <div class="card">
+      <div class="card-header"><span class="material-icons">show_chart</span> Line Plot</div>
+      <div class="card-body">
+        <div class="inline-pair-row">
+          <label>Min H</label>
+          <input type="number" id="vPlotZMin" class="inp num" value="0" step="0.5">
+          <label>Max H</label>
+          <input type="number" id="vPlotZMax" class="inp num" value="15" step="0.5">
+        </div>
+        <div class="compact-grid-row">
+          <label>Samples</label>
+          <input type="number" id="vPlotSamples" class="inp num" value="200" min="10" max="2000" step="10">
+        </div>
+        <button id="btnLinePlotDraw" class="btn-primary"><span class="material-icons">edit</span> Pick Point</button>
+        <div id="linePlotCoords" style="display:none;margin-top:6px;">
+          <div class="info-text" id="linePlotPickInfo"></div>
+          <button id="btnLinePlotApply" class="btn-primary" style="margin-top:6px;"><span class="material-icons">show_chart</span> Plot</button>
+        </div>
+      </div>
+    </div>
+
+    </div><!-- /advancedSection -->
+
+    <!-- Hidden elements for walkthrough/camera/legend (controls moved to top-bar) -->
+    <div style="display:none;">
+      <input type="checkbox" id="chkWalk">
+      <input type="number" id="vWalkHeight" value="1.5" min="0.1" max="50" step="0.1">
+      <input type="number" id="vWalkSpeed" value="5" min="0.5" max="50" step="0.5">
+      <div id="walkHint"></div>
+      <button id="btnPickCenter"></button>
+      <div id="pickCenterHint"></div>
+      <input type="checkbox" id="chkAxes" checked>
+      <input type="checkbox" id="chkGrid" checked>
+      <!-- Legend hidden originals -->
+      <select id="selCmap"><option value="jet">Jet</option><option value="turbo">Turbo</option><option value="coolwarm" selected>Cool-Warm</option></select>
+      <canvas id="gradientPreview" width="260" height="16"></canvas>
+      <input type="checkbox" id="chkLegend" checked>
+      <input type="checkbox" id="chkAutoRange">
+      <input type="number" id="inpMin" step="0.1" value="0">
+      <input type="number" id="inpMax" step="0.1" value="3">
+      <button id="btnApplyRange">Apply Range</button>
+      <input type="range" id="sldSliceOp" min="0.3" max="1" step="0.05" value="1.0">
+      <input type="number" id="vSliceOp" value="1.0" min="0.3" max="1" step="0.05">
+    </div>
+
+  </div>
+</aside>
+
+<main class="viewport">
+  <div class="top-bar">
+    <button id="btnToggleSidebar"><span class="material-icons">menu</span></button>
+
+    <!-- Camera dropdown -->
+    <div class="tb-dropdown">
+      <button id="btnCamDrop" title="Camera"><span class="material-icons">videocam</span><span class="material-icons" style="font-size:14px;margin-left:-2px;">arrow_drop_down</span></button>
+      <div class="tb-dropdown-menu" id="camDropMenu">
+        <button onclick="camPreset('top');closeTBDrop()"><span class="material-icons">vertical_align_top</span> Top</button>
+        <button onclick="camPreset('front');closeTBDrop()"><span class="material-icons">panorama_horizontal</span> Front</button>
+        <button onclick="camPreset('right');closeTBDrop()"><span class="material-icons">panorama_vertical</span> Right</button>
+        <button onclick="camPreset('iso');closeTBDrop()"><span class="material-icons">3d_rotation</span> Iso</button>
+        <hr>
+        <button id="btnPickCenterTB"><span class="material-icons">my_location</span> Change Center Point</button>
+      </div>
+    </div>
+
+    <!-- Viewport Options dropdown -->
+    <div class="tb-dropdown">
+      <button id="btnViewportDrop" title="Viewport Options"><span class="material-icons">settings</span><span class="material-icons" style="font-size:14px;margin-left:-2px;">arrow_drop_down</span></button>
+      <div class="tb-dropdown-menu tb-dropdown-wide" id="viewportDropMenu">
+        <button id="btnToggleAxesTB"><span class="material-icons">straighten</span> <span id="lblAxesTB">✓ Axes</span></button>
+        <button id="btnToggleGridTB"><span class="material-icons">grid_on</span> <span id="lblGridTB">✓ Ground Grid</span></button>
+        <button id="btnToggleCompassTB"><span class="material-icons">explore</span> <span id="lblCompassTB">✓ Compass</span></button>
+        <button id="btnToggleScaleBarTB"><span class="material-icons">square_foot</span> <span id="lblScaleBarTB">✓ Scale Bar</span></button>
+        <hr>
+        <div style="padding:6px 14px;display:flex;align-items:center;gap:8px;">
+          <span class="material-icons" style="font-size:16px;color:var(--text2);">format_color_fill</span>
+          <span style="font-size:11px;color:var(--text2);white-space:nowrap;">Background</span>
+          <input type="color" id="clrViewportBg" value="#3a3d42" style="width:32px;height:22px;border:1px solid var(--border);border-radius:4px;cursor:pointer;padding:0;">
+          <button id="btnBgReset" class="btn-sm" style="font-size:10px;padding:2px 8px;margin-left:auto;">Reset</button>
+        </div>
+        <div style="padding:4px 14px 2px;display:flex;gap:4px;flex-wrap:wrap;" id="bgPresets">
+          <span class="bg-swatch" data-color="#3a3d42" title="Default Dark" style="background:#3a3d42;"></span>
+          <span class="bg-swatch" data-color="#1a1a2e" title="Deep Navy" style="background:#1a1a2e;"></span>
+          <span class="bg-swatch" data-color="#0d1117" title="Near Black" style="background:#0d1117;"></span>
+          <span class="bg-swatch" data-color="#ffffff" title="White" style="background:#ffffff;border:1px solid #ccc;"></span>
+          <span class="bg-swatch" data-color="#f0f0f0" title="Light Grey" style="background:#f0f0f0;border:1px solid #ccc;"></span>
+          <span class="bg-swatch" data-color="#2c3e50" title="Midnight Blue" style="background:#2c3e50;"></span>
+          <span class="bg-swatch" data-color="#1b2838" title="Steam Dark" style="background:#1b2838;"></span>
+          <span class="bg-swatch" data-color="#263238" title="Blue Grey" style="background:#263238;"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Walkthrough dropdown -->
+    <div class="tb-dropdown">
+      <button id="btnWalkDrop" title="Walkthrough"><span class="material-icons">directions_walk</span><span class="material-icons" style="font-size:14px;margin-left:-2px;">arrow_drop_down</span></button>
+      <div class="tb-dropdown-menu" id="walkDropMenu">
+        <button id="btnWalkToggleTB"><span class="material-icons">directions_walk</span> <span id="lblWalkToggle">Enable Walkthrough</span></button>
+        <hr>
+        <div style="padding:6px 14px;display:flex;align-items:center;gap:8px;">
+          <span class="material-icons" style="font-size:16px;color:var(--text2);">height</span>
+          <span style="font-size:11px;color:var(--text2);white-space:nowrap;">Eye Height (m)</span>
+          <input type="number" id="vWalkHeightTB" class="inp num" value="1.5" min="0.1" max="50" step="0.1" style="width:55px;font-size:11px;padding:2px 4px;">
+        </div>
+        <div style="padding:6px 14px;display:flex;align-items:center;gap:8px;">
+          <span class="material-icons" style="font-size:16px;color:var(--text2);">speed</span>
+          <span style="font-size:11px;color:var(--text2);white-space:nowrap;">Move Speed</span>
+          <input type="number" id="vWalkSpeedTB" class="inp num" value="5" min="0.5" max="50" step="0.5" style="width:55px;font-size:11px;padding:2px 4px;">
+        </div>
+        <hr>
+        <div style="padding:4px 14px;font-size:10px;color:var(--text2);line-height:1.5;">
+          <b>WASD</b> = Move &nbsp; <b>Right-click + drag</b> = Look<br>
+          <b>Shift</b> = Run &nbsp; Camera follows surface below
+        </div>
+      </div>
+    </div>
+
+    <!-- Legend / Display dropdown -->
+    <div class="tb-dropdown">
+      <button id="btnLegendDrop" title="Legend / Display"><span class="material-icons">palette</span><span class="material-icons" style="font-size:14px;margin-left:-2px;">arrow_drop_down</span></button>
+      <div class="tb-dropdown-menu tb-dropdown-wide" id="legendDropMenu">
+        <div style="padding:6px 14px;display:flex;align-items:center;gap:8px;">
+          <span class="material-icons" style="font-size:16px;color:var(--text2);">gradient</span>
+          <span style="font-size:11px;color:var(--text2);white-space:nowrap;">Colormap</span>
+          <select id="selCmapTB" class="inp" style="flex:1;font-size:11px;padding:2px 4px;">
+            <option value="jet">Jet (ParaView)</option>
+            <option value="turbo">Turbo</option>
+            <option value="coolwarm" selected>Cool-Warm</option>
+          </select>
+        </div>
+        <div style="padding:2px 14px;">
+          <canvas id="gradientPreviewTB" width="200" height="12" style="width:100%;height:12px;border-radius:3px;"></canvas>
+        </div>
+        <hr>
+        <button id="btnToggleLegendTB"><span class="material-icons">legend_toggle</span> <span id="lblLegendTB">✓ Show Legend</span></button>
+        <button id="btnToggleAutoRangeTB"><span class="material-icons">auto_fix_high</span> <span id="lblAutoRangeTB">Auto Range</span></button>
+        <hr>
+        <div style="padding:6px 14px;display:flex;align-items:center;gap:8px;">
+          <span style="font-size:11px;color:var(--text2);white-space:nowrap;">Min</span>
+          <input type="number" id="inpMinTB" class="inp num" step="0.1" value="0" style="width:65px;font-size:11px;padding:2px 4px;">
+          <span style="font-size:11px;color:var(--text2);white-space:nowrap;">Max</span>
+          <input type="number" id="inpMaxTB" class="inp num" step="0.1" value="3" style="width:65px;font-size:11px;padding:2px 4px;">
+        </div>
+        <div style="padding:4px 14px;">
+          <button id="btnApplyRangeTB" class="btn-sm" style="width:100%;font-size:11px;">Apply Range</button>
+        </div>
+        <hr>
+        <div style="padding:6px 14px;display:flex;align-items:center;gap:8px;">
+          <span class="material-icons" style="font-size:16px;color:var(--text2);">opacity</span>
+          <span style="font-size:11px;color:var(--text2);white-space:nowrap;">Slice Opacity</span>
+          <input type="range" id="sldSliceOpTB" min="0.3" max="1" step="0.05" value="1.0" style="flex:1;">
+          <span id="vSliceOpTB" style="font-size:11px;color:var(--text2);min-width:28px;text-align:right;">1.0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Export dropdown -->
+    <div class="tb-dropdown">
+      <button id="btnExportDrop" title="Export"><span class="material-icons">save_alt</span><span class="material-icons" style="font-size:14px;margin-left:-2px;">arrow_drop_down</span></button>
+      <div class="tb-dropdown-menu tb-dropdown-wide" id="exportDropMenu">
+        <div style="padding:6px 14px;display:flex;align-items:center;gap:8px;">
+          <span class="material-icons" style="font-size:16px;color:var(--text2);">aspect_ratio</span>
+          <span style="font-size:11px;color:var(--text2);white-space:nowrap;">Scale</span>
+          <select id="selExportScale" class="inp" style="flex:1;font-size:11px;padding:2px 4px;">
+            <option value="1">1× (Viewport)</option>
+            <option value="2" selected>2× (Double)</option>
+            <option value="3">3× (Triple)</option>
+            <option value="4">4× (Quad)</option>
+          </select>
+        </div>
+        <div style="padding:4px 14px;font-size:10px;color:var(--text2);" id="exportResLabel">Resolution: --</div>
+        <hr>
+        <button id="btnExportPNG"><span class="material-icons">image</span> Export as PNG</button>
+      </div>
+    </div>
+
+    <div class="spacer"></div>
+    <span class="chip" id="cPts">--</span>
+    <span class="chip" id="cTri">--</span>
+    <span class="chip" id="cFps">--</span>
+  </div>
+  <div id="viewport3d"></div>
+  <div id="colorbar">
+    <canvas id="cbCanvas" width="20" height="280"></canvas>
+    <div class="cb-lbl"><span id="cbMax">--</span><span id="cbMid">--</span><span id="cbMin">--</span></div>
+    <div id="cbTitle" class="cb-ttl">Field</div>
+  </div>
+  <div id="stats-bar">
+    <span>Min: <b id="sMin">--</b></span>
+    <span>Max: <b id="sMax">--</b></span>
+    <span>Mean: <b id="sMean">--</b></span>
+    <span>Std: <b id="sStd">--</b></span>
+    <span>Vertices: <b id="sVerts">--</b></span>
+    <span>Triangles: <b id="sTris">--</b></span>
+  </div>
+  <!-- North Arrow / Compass -->
+  <div id="northArrow" class="north-arrow" title="Click to orient North-up">
+    <svg width="44" height="44" viewBox="0 0 44 44">
+      <!-- Outer ring -->
+      <circle cx="22" cy="22" r="20" fill="none" stroke="#d1d5db" stroke-width="0.8"/>
+      <!-- N label at top (replaces north tick) -->
+      <text x="22" y="4.5" text-anchor="middle" dominant-baseline="central" fill="#dc2626" font-size="8" font-weight="700" font-family="Inter,sans-serif">N</text>
+      <!-- Other cardinal tick marks -->
+      <line x1="22" y1="38" x2="22" y2="41" stroke="#9ca3af" stroke-width="0.7"/>
+      <line x1="2" y1="22" x2="5" y2="22" stroke="#9ca3af" stroke-width="0.7"/>
+      <line x1="39" y1="22" x2="42" y2="22" stroke="#9ca3af" stroke-width="0.7"/>
+      <!-- North needle (red) -->
+      <polygon points="22,8 24.5,20.5 22,18.5 19.5,20.5" fill="#dc2626" opacity="0.9"/>
+      <!-- South needle (grey) -->
+      <polygon points="22,36 19.5,23.5 22,25.5 24.5,23.5" fill="#b0b0b0" opacity="0.5"/>
+      <!-- Center dot -->
+      <circle cx="22" cy="22" r="1.6" fill="#6b7280"/>
+    </svg>
+  </div>
+
+  <!-- Lawson Comfort Legend (viewport overlay, below compass) -->
+  <div id="comfortLegend" class="comfort-legend-viewport" style="display:none;">
+    <div class="comfort-legend-title">Lawson LDDC (m/s)</div>
+    <div class="comfort-item"><span class="comfort-swatch" style="background:#1a9641;"></span>Sitting long &lt;2.5</div>
+    <div class="comfort-item"><span class="comfort-swatch" style="background:#a6d96a;"></span>Sitting short &lt;4.0</div>
+    <div class="comfort-item"><span class="comfort-swatch" style="background:#ffffbf;border:1px solid #ddd;"></span>Standing &lt;6.0</div>
+    <div class="comfort-item"><span class="comfort-swatch" style="background:#fdae61;"></span>Walking leisure &lt;8.0</div>
+    <div class="comfort-item"><span class="comfort-swatch" style="background:#f46d43;"></span>Walking fast &lt;10.0</div>
+    <div class="comfort-item"><span class="comfort-swatch" style="background:#d73027;"></span>Uncomfortable &lt;15.0</div>
+    <div class="comfort-item"><span class="comfort-swatch" style="background:#67001f;"></span>Dangerous &ge;15.0</div>
+  </div>
+
+  <!-- Scale Bar -->
+  <div id="scaleBar" class="scale-bar">
+    <div class="scale-bar-line" id="scaleBarLine"></div>
+    <div class="scale-bar-label" id="scaleBarLabel">-- m</div>
+  </div>
+
+  <!-- Probe Tooltip -->
+  <div id="probeTooltip" class="probe-tooltip" style="display:none;">
+    <div id="probeTooltipText"></div>
+  </div>
+
+  <!-- Line Plot Panel -->
+  <div id="linePlotPanel" class="line-plot-panel" style="display:none;">
+    <div class="line-plot-header">
+      <span>Line Plot</span>
+      <button id="btnLinePlotClose" class="modal-close" style="font-size:16px;padding:0 4px;">&times;</button>
+    </div>
+    <div class="line-plot-chart-wrap">
+      <canvas id="linePlotCanvas"></canvas>
+    </div>
+  </div>
+
+  <!-- Area Stats Results Panel -->
+  <div id="areaStatsPanel" class="area-stats-panel" style="display:none;">
+    <div class="area-stats-header">
+      <span>Zone Comfort Statistics</span>
+      <button id="btnAreaStatsClose" class="modal-close" style="font-size:16px;padding:0 4px;">&times;</button>
+    </div>
+    <div class="area-stats-body">
+      <div class="area-stats-summary" id="asSummary"></div>
+      <div class="area-stats-bars" id="asBarChart"></div>
+      <div class="area-stats-verdict" id="asVerdict"></div>
+    </div>
+  </div>
+
+  <div id="loading" style="display:none"><div class="ld-box"><div class="ld-spin"></div><p id="ldMsg">Loading...</p></div></div>
+</main>
+
+<!-- Browse Modal -->
+<div id="browseModal" class="modal" style="display:none">
+  <div class="modal-content browse-modal-wide">
+    <div class="modal-header"><h3>Select Case Folder</h3><button class="modal-close" onclick="closeBrowse()">&times;</button></div>
+    <div class="modal-body browse-body">
+      <div class="browse-sidebar" id="browseSidebar">
+        <div class="browse-sidebar-title">Quick Access</div>
+        <div id="browseQuickLinks"></div>
+      </div>
+      <div class="browse-main">
+        <div class="browse-path">
+          <input id="browsePath" class="inp" placeholder="Enter path or navigate below...">
+          <button onclick="navigateBrowse(document.getElementById('browsePath').value)" class="btn-icon"><span class="material-icons">arrow_forward</span></button>
+        </div>
+        <div id="browseList" class="browse-list"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button onclick="selectBrowseFolder()" class="btn-primary"><span class="material-icons">check</span> Select This Folder</button>
+      <button onclick="closeBrowse()" class="btn-secondary">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/viewer.js"></script>
+</body>
+</html>

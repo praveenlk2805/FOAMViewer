@@ -1,0 +1,29 @@
+# Simulation data and generated mesh caches
+.vtu_cache/
+*.vtu
+*.vtp
+*.vtk
+*.foam
+
+# Python environments and generated files
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+.claude/
+.vscode/
+.idea/
+
+# Runtime logs and OS files
+*.log
+server_out.txt
+server-error.txt
+.DS_Store
+Thumbs.db
