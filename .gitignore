@@ -27,3 +27,6 @@ server_out.txt
 server-error.txt
 .DS_Store
 Thumbs.db
+
+# Local development planning
+FEATURE_RESEARCH_PLAN.md
